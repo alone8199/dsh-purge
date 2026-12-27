@@ -49,7 +49,7 @@ dsh-purge 是一个 DeepSeek Harness 插件，分为两层。提示词层给对�
 
 ## 安装与更新
 
-仓库目前是私有的，首次拉取需要有权限的 GitHub 账号：
+仓库已公开，可以直接克隆：
 
 ```bash
 git clone https://github.com/alone8199/dsh-purge.git

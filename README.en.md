@@ -49,7 +49,7 @@ A conversation with no record is treated as enabled. Legacy model-disable fields
 
 ## Install and update
 
-The repository is currently private, so pulling it requires a GitHub account with access:
+The repository is public. Clone it directly:
 
 ```bash
 git clone https://github.com/alone8199/dsh-purge.git
