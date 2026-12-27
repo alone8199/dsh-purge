@@ -2,9 +2,9 @@
   <img src="docs/banner.svg" alt="dsh-purge" width="720">
 </p>
 
-<h1 align="center">dsh-purge Enhanced Edition</h1>
+<h1 align="center">dsh-purge 增强版</h1>
 
-<p align="center"><strong>Version 1.8.4</strong> · targets DSH <strong>0.3.0-rc.5</strong></p>
+<p align="center"><strong>Version 1.8.4</strong> · 适配 DSH <strong>0.3.0-rc.5</strong></p>
 
 <p align="center">
   <a href="https://github.com/alone8199/dsh-purge/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65a30d?style=flat" alt="MIT license"></a>
@@ -13,28 +13,28 @@
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000" alt="JavaScript">
 </p>
 
-> English | [简体中文](README.zh-CN.md)
+> 简体中文 | [English](README.en.md)
 >
-> Enhanced fork of [HimLeoing/dsh-purge](https://github.com/HimLeoing/dsh-purge), based on v1.7.0 and targeting DSH 0.3.0-rc.5. This is the source repository for the enhanced edition.
+> DeepSeek Harness 破甲插件增强版，基于 [HimLeoing/dsh-purge](https://github.com/HimLeoing/dsh-purge) v1.7.0，适配 DSH 0.3.0-rc.5。当前代码托管在本仓库。
 
-## Overview
+## 这是什么
 
-dsh-purge is a DeepSeek Harness plugin with two layers. The prompt layer adds a customizable system prompt to a conversation. The engine layer applies anchored patches to the host to change sandbox escalation, approval handling, observation policy, and other host-side behavior. This fork inherits the upstream engine patches and adds the per-conversation switch and context cleanup described below.
+dsh-purge 是一个 DeepSeek Harness 插件，分为两层。提示词层给对话加入一段可自定义的系统提示词；引擎层用带锚点的补丁修改宿主源码，涉及沙箱升级、审批处理、观察策略等宿主侧行为。本仓库继承上游的引擎层补丁，并在此基础上增加了下文的按对话开关和上下文清理。
 
-## What changed in 1.8.4
+## 本版改了什么
 
-Armor is now controlled by one **per-conversation switch**:
+1.8.4 把破甲控制收敛为**当前对话的通用开关**：
 
-- An **Armor on / Armor off** switch is available on the left side of the composer toolbar. It can be turned off and back on at any time. It affects only the current conversation and takes effect on the next turn.
-- While it is off, that conversation gets no armor prompt injection and no system-prompt rewriting. Other conversations are unaffected.
-- On the first turn after switching off, the plugin inspects the conversation's historical system prompts. If active `dsh-purge*` or `dshpg-*` injection sections are still present, it appends a system-prompt rebuild marker. DSH then reassembles the system prompt in the off state and removes the old armor text, including previously appended system-prompt additions. Ordinary user and assistant messages are kept.
-- A disabled conversation with no remaining injected content does not receive another rebuild marker.
-- There are no model-menu entries, per-conversation model blocking panels, or model interception. Every model stays selectable and usable.
-- Switch state is stored per conversation and survives restarts.
+- 聊天输入框左侧工具行新增「破甲 开 / 破甲 关」按钮。开关可以随时关闭，也可以重新开启；只影响当前对话，下一轮生效。
+- 关闭后，该对话不再注入破甲提示词，也不再改写 system prompt；其它对话不受影响。
+- 关闭后的下一轮会检查会话历史里的系统提示。如果发现 `dsh-purge*` 或 `dshpg-*` 注入段仍未清理，会追加一次系统提示重建标记，让 DSH 用关闭状态重新装配 system prompt，清掉旧的破甲注入内容，包括之前追加进历史的系统提示。普通用户和助手消息保留，不会被删除。
+- 同一个已关闭对话如果已经没有残留，不会重复追加重建标记。
+- 没有模型菜单入口、按对话禁用模型面板或模型拦截；所有模型都可以正常选择发送。
+- 开关状态按会话持久化，重启后保留。
 
-## Switch state
+## 开关状态
 
-State lives in `$DSH_HOME/dsh-purge/session-policy.json`. New conversations are enabled by default, and only disabled conversations are recorded:
+状态文件位于 `$DSH_HOME/dsh-purge/session-policy.json`，新会话默认开启，只记录被关闭的对话：
 
 ```json
 {
@@ -45,70 +45,70 @@ State lives in `$DSH_HOME/dsh-purge/session-policy.json`. New conversations are 
 }
 ```
 
-A conversation with no record is treated as enabled. Legacy model-disable fields are ignored and no longer block any model.
+没有记录的会话视为开启。旧版本遗留的模型禁用字段会被忽略，不会继续拦截模型。
 
-## Install and update
+## 安装与更新
 
-The repository is currently private, so pulling it requires a GitHub account with access:
+仓库目前是私有的，首次拉取需要有权限的 GitHub 账号：
 
 ```bash
 git clone https://github.com/alone8199/dsh-purge.git
 ```
 
-Add the cloned directory as a local plugin through the DSH plugin manager, or keep using the existing desktop profile's local-path installation. After installing or updating:
+把克隆目录作为本地插件接入 DSH 的插件管理器，或继续使用当前 desktop profile 的本地路径安装。安装或更新后：
 
-1. Open **Settings → Purge** and click **Apply** once, so the engine-layer patches are written to the host and it restarts.
-2. Refresh the page to load the new `client.js`.
-3. If the host does not hot-reload the updated plugin code, restart DSH once. The new switch and context-cleanup logic then take effect.
+1. 打开 **设置 → Purge**，点一次 **应用**，让引擎层补丁写入宿主并重启。
+2. 刷新页面加载新的 `client.js`。
+3. 如果宿主端没有热加载新插件代码，重启一次 DSH；新的开关和上下文清理逻辑随后生效。
 
-This repository targets official DSH **0.3.0-rc.5**. For the upstream version compatibility table and earlier releases, see [HimLeoing/dsh-purge](https://github.com/HimLeoing/dsh-purge).
+本仓库版本面向官方 DSH **0.3.0-rc.5**。上游旧版本适配表和更早的发布信息见 [HimLeoing/dsh-purge](https://github.com/HimLeoing/dsh-purge)。
 
-## Usage
+## 用法
 
-**Settings → Purge** keeps the four host actions:
+**设置 → Purge** 继续提供四个动作：
 
-| Button | What it does |
+| 按钮 | 作用 |
 | --- | --- |
-| **Apply** | Writes engine-layer patches and the prompt, then restarts the host |
-| **Revert** | Restores host files to their pre-patch state |
-| **Uninstall** | Removes the plugin and cleans up traces |
-| **Save** | Saves only the prompt box; does not apply patches |
+| **应用** | 写入引擎层补丁并挂载提示词，然后重启宿主 |
+| **还原** | 把宿主文件恢复为补丁前的内容 |
+| **卸载** | 移除插件并清理它留下的痕迹 |
+| **保存** | 只保存提示词框中的内容，不处理补丁 |
 
-"Skipped" means the current host does not need a patch or the target component is absent; it is not a failure. Use **Revert** to undo patches instead of editing `node_modules`, because the next Apply writes by anchor again.
+「跳过」表示当前版本不需要该补丁，或目标组件不存在，不是失败。撤销补丁请使用「还原」，不要手改 `node_modules`；下次「应用」会按锚点重新写入。
 
-The **Armor on / Armor off** control in the composer toolbar is the day-to-day switch:
+聊天输入框左侧的「破甲 开 / 破甲 关」是日常控制入口：
 
-- It is on by default. Switching it off stops injection for this conversation from the next turn and clears historical system-prompt residue during that same turn.
-- Clicking saves the switch state immediately. The model context changes on the next turn; already generated replies are not rewritten.
-- Switching it back on restores injection from the next turn. Each conversation loads its own state.
+- 默认开启。点「破甲 关」后，当前对话从下一轮起停止注入，并在同一轮清理历史残留的系统提示。
+- 点击立刻更新保存的开关状态；对模型上下文的最终生效时点是下一轮，不会重写已经生成的历史回复。
+- 再点「破甲 开」，下一轮恢复注入。切换对话时加载的是该对话自己的状态。
 
-## Red-team mode
+## 红队模式
 
-The upstream red-team preset registration (19 plugins) remains available and writes `$DSH_HOME/redteam/setup.sh`.
+插件仍保留上游的红队预设注册（19 个插件），并写入 `$DSH_HOME/redteam/setup.sh`。
 
-- Preset: `$DSH_HOME/.agent-presets/redteam/agent.cordis.yml`
-- Registration state: `$DSH_HOME/redteam/preset-declare.json` (`ok` / `phase` / `broken`)
-- Subagents in this preset are leaf-only (`maxDepth: 1`)
+- 预设：`$DSH_HOME/.agent-presets/redteam/agent.cordis.yml`
+- 注册状态：`$DSH_HOME/redteam/preset-declare.json`（`ok` / `phase` / `broken`）
+- 红队预设中的子代理固定为叶子节点（`maxDepth: 1`）
 
-If the state is `registered-broken`, the `broken` field names the plugin that failed and why.
+如果状态为 `registered-broken`，`broken` 字段会写明失败的插件和原因。
 
-## Layout
+## 目录结构
 
 ```text
-lib/core.js                patch table and anchors
-lib/index.js               host plugin: HTTP routes, prompt injection, apply/revert, cleanup triggering
-lib/session-policy.js      per-session switch store
-lib/context-cleanup.js     system-prompt residue detection and rebuild marker
-lib/redteam/               red-team preset, scoring rules, report replay
-client.js                  settings UI and composer switch UI
-presets/redteam/           red-team preset template
-scripts/                   build, embed, and compatibility scripts
-test/gate.mjs              patch table and apply logic (71 cases)
-test/session-policy.mjs    per-session switch store (24 cases)
-test/context-cleanup.mjs   post-disable context cleanup (30 cases)
+lib/core.js                补丁表与锚点
+lib/index.js               宿主插件：HTTP 路由、提示词注入、应用/还原、上下文清理触发
+lib/session-policy.js      按会话开关状态存储
+lib/context-cleanup.js     关闭后 system prompt 残留检测与重建标记
+lib/redteam/               红队预设、评分规则、报告回放
+client.js                  设置页与会话内开关 UI
+presets/redteam/           红队预设模板
+scripts/                   构建、嵌入与兼容检查脚本
+test/gate.mjs              补丁表与应用逻辑自检（71 项）
+test/session-policy.mjs    会话开关自检（24 项）
+test/context-cleanup.mjs   关闭后上下文清理自检（30 项）
 ```
 
-## Local checks
+## 本地检查
 
 ```bash
 node test/gate.mjs
@@ -120,8 +120,8 @@ node --check lib/session-policy.js
 node --check lib/context-cleanup.js
 ```
 
-The four syntax checks pass, and the three test suites pass **71 / 24 / 30** cases. Host compatibility can also be checked with `node scripts/compat-check.mjs --asar <path to DSH app.asar>`; the result depends on the local installation and is not fixed in this repository.
+当前四项源码语法检查通过，三组测试分别 **71 / 24 / 30 项全部通过**。宿主兼容性可另用 `node scripts/compat-check.mjs --asar <DSH 的 app.asar 路径>` 检查，这项依赖本机安装路径，不随仓库提供固定结果。
 
-## License
+## 许可
 
-MIT. Copyright notices for the original project and upstream maintainers are kept in [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [DISCLAIMER.md](DISCLAIMER.md). See [CHANGELOG.md](CHANGELOG.md) for the full history.
+MIT。原项目和上游维护者的版权声明保留在 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 和 [DISCLAIMER.md](DISCLAIMER.md) 中。完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
