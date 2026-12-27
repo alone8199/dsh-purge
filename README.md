@@ -4,12 +4,12 @@
 
 <h1 align="center">dsh-purge</h1>
 
-<p align="center"><strong>Version 1.7.0</strong> · targets DSH <strong>0.3.0-rc.3</strong></p>
+<p align="center"><strong>Version 1.8.4</strong> · targets DSH <strong>0.3.0-rc.5</strong></p>
 
 <p align="center">
   <a href="https://github.com/HimLeoing/dsh-purge/stargazers"><img src="https://img.shields.io/github/stars/HimLeoing/dsh-purge?logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://github.com/HimLeoing/dsh-purge/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65a30d?style=flat" alt="MIT license"></a>
-  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.3.0--rc.3-blue" alt="DSH"></a>
+  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.3.0--rc.5-blue" alt="DSH"></a>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=fff" alt="Node.js">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000" alt="JavaScript">
 </p>
@@ -38,13 +38,14 @@ dsh-purge does two things when DeepSeek Harness boots:
 
 There are **76 patches**, grouped into prompt / code / tools / compatibility (0.1.5 / 0.2.0 / 0.3.0). A patch whose anchor no longer matches is reported as skipped, never force-written; rollback patches (which undo what an older version of this plugin wrote) always skip on a clean host — that is their job.
 
-On 0.3.0-rc.3 the result is **57 of 57 visible groups applied** (64 individual patches applied; the #86 rollback is folded into the #85/#90 group; 6 desktop-only rows report na). The six patches updated while adapting to 0.3.0 (#13 / #14 / #18 / #60 / #62 / #72) live in their own **0.3.0** group.
+On 0.3.0-rc.5, `node scripts/compat-check.mjs --asar` reports **56 applicable, 8 already in the target state, 11 missing target files, 1 skipped, 0 unexpected failures**.
 
 ## Supported hosts
 
 | DSH version | Use |
 | --- | --- |
-| **0.3.0-rc.3** | this release (1.7.0) |
+| **0.3.0-rc.5** | this release (1.8.4) |
+| 0.3.0-rc.3 | 1.7.0 |
 | 0.2.2-rc.3 | 1.6.1 |
 | 0.2.2-rc.2 / rc.1 / 0.2.1 line | 1.5.x ~ 1.6.0 |
 | 0.1.7 and older | upstream tags up to 1.1.39 |
@@ -52,6 +53,8 @@ On 0.3.0-rc.3 the result is **57 of 57 visible groups applied** (64 individual p
 Official `dsh web` and the official desktop build only. Community Desktop is not supported.
 
 ## Install
+
+The 1.8.4 in this directory is a local enhancement, not yet published to GitHub; the current desktop profile installs it by absolute path through the plugin manager. The GitHub commands below install the published upstream 1.7.0.
 
 ```bash
 # straight from GitHub, pinned to a tag (recommended)
@@ -84,6 +87,9 @@ Settings → Purge has four actions:
 - When the box still holds the bundled default, Apply seeds it into the encrypted slot; your own edits land as written.
 - "Skipped" means the running version does not need that patch, or the target component is not installed — not a failure.
 - To undo a patch use **Revert**, not a manual edit of `node_modules`: the next Apply rewrites by anchor.
+- The composer's left tool row carries a per-conversation **Armor on / Armor off** switch that can be turned back on. When it is off, that conversation gets no plugin prompt injection and no system-prompt rewriting. The first turn after switching off rebuilds the conversation's system prompt and removes the previously injected armor text, including historical system-prompt additions; ordinary chat messages are kept. Other chats are unaffected, and the change applies from the next turn.
+- Only that one switch manages armor: there is no model-menu entry, no per-chat settings tab, and no model blocking. Every model stays selectable.
+- The switch state lives in `$DSH_HOME/dsh-purge/session-policy.json` (`{"version":2,"sessions":{...}}`) and survives restarts. Only sessions turned off are stored; a missing record means on.
 
 ## Red-team mode
 
@@ -100,6 +106,8 @@ If that file says `registered-broken`, the `broken` field names the plugin that 
 ```
 lib/core.js          patch table and every anchor (the only file to touch for patches)
 lib/index.js         host plugin: HTTP routes, prompt injection, apply/revert
+lib/session-policy.js per-session purge switch store
+lib/context-cleanup.js post-disable system-prompt cleanup
 lib/web.js           restart helper entry (web surface)
 lib/restart-web.js   detached helper: wait for the port, start the new host, capture the URL
 lib/desktop.js       desktop surface adapter
@@ -108,6 +116,8 @@ client.js            settings UI (single-file bundle)
 presets/redteam/     red-team preset template (copied to $DSH_HOME on install)
 docs/                docs and banner
 test/gate.mjs        patch-table self-check (71 cases)
+test/session-policy.mjs  session-policy self-check (24 cases)
+test/context-cleanup.mjs  post-disable context cleanup self-check (30 cases)
 ```
 
 A patch is `{ id, name, file, rel, replacements: [{pattern, replace}], markers }`. A pattern that no longer matches skips the whole patch; a marker that matches means it is already applied. Run `node test/gate.mjs` after editing.
@@ -116,6 +126,8 @@ A patch is `{ id, name, file, rel, replacements: [{pattern, replace}], markers }
 
 ```bash
 node test/gate.mjs      # patch table + apply logic (71 cases)
+node test/session-policy.mjs  # session policy (24 cases)
+node test/context-cleanup.mjs  # post-disable context cleanup (30 cases)
 node --check client.js  # settings bundle syntax
 ```
 

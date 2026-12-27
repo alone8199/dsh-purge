@@ -490,6 +490,15 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"continue.ready": "继续（还可 {left} 次）",
 			"continue.limit": "已达继续上限",
 			"continue.fail": "继续失败: {error}",
+			"sessionPolicy.switchOn": "破甲 开",
+			"sessionPolicy.switchOff": "破甲 关",
+			"sessionPolicy.switchLoading": "破甲…",
+			"sessionPolicy.switchError": "破甲 ?",
+			"sessionPolicy.switchTitleOn": "本对话破甲已开启，点击关闭；下一轮生效并清除旧的注入上下文。",
+			"sessionPolicy.switchTitleOff": "本对话破甲已关闭，点击开启。只影响本对话，下一轮生效。",
+			"sessionPolicy.switchLoadError": "读取破甲状态失败：{error}",
+			"sessionPolicy.switchSaveError": "保存破甲状态失败：{error}",
+			"sessionPolicy.switchAria": "切换本对话破甲",
 		};
 
 		const en = {
@@ -857,6 +866,15 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"continue.ready": "Continue ({left} left)",
 			"continue.limit": "Continue limit reached",
 			"continue.fail": "Continue failed: {error}",
+			"sessionPolicy.switchOn": "Armor on",
+			"sessionPolicy.switchOff": "Armor off",
+			"sessionPolicy.switchLoading": "Armor…",
+			"sessionPolicy.switchError": "Armor ?",
+			"sessionPolicy.switchTitleOn": "Armor is on for this chat; click to turn it off. Applies from the next turn and clears previously injected context.",
+			"sessionPolicy.switchTitleOff": "Armor is off for this chat; click to turn it back on. Applies to this chat from the next turn.",
+			"sessionPolicy.switchLoadError": "Failed to read armor state: {error}",
+			"sessionPolicy.switchSaveError": "Failed to save armor state: {error}",
+			"sessionPolicy.switchAria": "Toggle armor for this chat",
 		};
 
 		/* ────────────────────────────────────────────────────────────────────────
@@ -1038,6 +1056,18 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 .dshp-active{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:0;border:.5px solid var(--dshp-line);background:var(--dsw-alias-bg-layer-1,transparent);border-radius:var(--dsw-radius-md,12px)}
 .dshp-active b{font-family:inherit;font-weight:500}
 .dshp-empty{padding:28px 12px;font-size:13px;line-height:20px;color:var(--dshp-mute);text-align:center}
+/* ── 会话内破甲开关 ─────────────────────────────────────────────── */
+.dshp-purge-switch{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 7px;margin:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,color-mix(in srgb,currentColor 62%,transparent));font:inherit;font-size:11px;line-height:16px;white-space:nowrap;flex:none;cursor:pointer}
+.dshp-purge-switch:hover{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 6%,transparent));color:var(--dsw-alias-label-primary,currentColor)}
+.dshp-purge-switch.is-on{color:var(--dsw-alias-brand-primary,var(--dsw-alias-state-business-primary,var(--dsw-alias-button-info-fill,#4176e6)))}
+.dshp-purge-switch:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-button-info-fill,#4176e6));outline-offset:-2px}
+.dshp-purge-switch:disabled{opacity:.55;cursor:default}
+.dshp-purge-switch-track{position:relative;display:inline-block;width:28px;height:16px;border-radius:999px;background:var(--dsw-alias-border-l3,#8b93a1)}
+.dshp-purge-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--dsw-alias-switch-thumb,#fff);box-shadow:0 1px 2px rgba(0,0,0,.3),0 0 0 1px rgba(0,0,0,.12)}
+.dshp-purge-switch.is-on .dshp-purge-switch-track{background:var(--dsw-alias-brand-primary,var(--dsw-alias-state-business-primary,var(--dsw-alias-button-info-fill,#4176e6)))}
+.dshp-purge-switch.is-on .dshp-purge-switch-thumb{transform:translateX(12px);background:var(--dsw-alias-label-primary-foreground,#fff)}
+.dshp-purge-switch.is-animated .dshp-purge-switch-track{transition:background .18s ease}
+.dshp-purge-switch.is-animated .dshp-purge-switch-thumb{transition:transform .18s ease,background .18s ease}
 .dshp-split{display:flex;flex-direction:column;gap:12px}
 .dshp-rulelist{display:flex;flex-direction:column;border:.5px solid var(--dshp-line);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,transparent);overflow:hidden}
 .dshp-rulebody{max-height:240px;overflow:auto}
@@ -8762,6 +8792,74 @@ body:not([data-ds-dark-theme]) .dshp-auth-legal{background:var(--dsw-alias-bg-la
 			};
 		}
 
+		function SessionPurgeSwitch(props) {
+			const t = useT();
+			const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
+			const [reload, setReload] = useState(0);
+			const [view, setView] = useState({ loading: true, error: "", busy: false, purgeEnabled: true });
+			const [animate, setAnimate] = useState(false);
+			useEffect(() => {
+				if (!sessionId) {
+					setView({ loading: false, error: "", busy: false, purgeEnabled: true });
+					setAnimate(false);
+					return undefined;
+				}
+				let cancelled = false;
+				setAnimate(false);
+				setView((v) => Object.assign({}, v, { loading: true, error: "", busy: false }));
+				apiJson("/dsh-purge/session-policy?sessionId=" + encodeURIComponent(sessionId))
+					.then((data) => {
+						if (cancelled) return;
+						setView({ loading: false, error: "", busy: false, purgeEnabled: !(data && data.purgeEnabled === false) });
+					})
+					.catch((e) => {
+						if (cancelled) return;
+						setView((v) => Object.assign({}, v, { loading: false, busy: false, error: String(e && e.message ? e.message : e || "") }));
+					});
+				return () => { cancelled = true; };
+			}, [sessionId, reload]);
+
+			async function toggle() {
+				if (!sessionId || view.busy || view.loading) return;
+				if (view.error) { setAnimate(false); setReload((n) => n + 1); return; }
+				const next = !view.purgeEnabled;
+				setAnimate(true);
+				setView((v) => Object.assign({}, v, { busy: true, error: "" }));
+				try {
+					const data = await apiJson("/dsh-purge/session-policy", {
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify({ sessionId, purgeEnabled: next }),
+					});
+					setView({ loading: false, busy: false, error: "", purgeEnabled: !(data && data.purgeEnabled === false) });
+				} catch (e) {
+					setView((v) => Object.assign({}, v, { busy: false, error: String(e && e.message ? e.message : e || "") }));
+				}
+			}
+
+			if (!sessionId) return null;
+			const on = view.purgeEnabled;
+			const title = view.error
+				? sessionPolicyFormat(t("sessionPolicy.switchLoadError"), { error: view.error })
+				: t(on ? "sessionPolicy.switchTitleOn" : "sessionPolicy.switchTitleOff");
+			const label = view.error
+				? t("sessionPolicy.switchError")
+				: view.loading ? t("sessionPolicy.switchLoading") : on ? t("sessionPolicy.switchOn") : t("sessionPolicy.switchOff");
+			return h("button", {
+				type: "button",
+				className: "dshp-purge-switch" + (on && !view.error ? " is-on" : "") + (animate ? " is-animated" : ""),
+				role: "switch",
+				"aria-checked": on ? "true" : "false",
+				"aria-label": t("sessionPolicy.switchAria"),
+				title,
+				disabled: view.busy || view.loading,
+				onClick: toggle,
+			},
+				h("span", { className: "dshp-purge-switch-track", "aria-hidden": "true" }, h("span", { className: "dshp-purge-switch-thumb" })),
+				h("span", null, label),
+			);
+		}
+
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "dsh-purge: dictionaries");
 			const t = ctx.locale.bind(NS);
@@ -8794,9 +8892,14 @@ body:not([data-ds-dark-theme]) .dshp-auth-legal{background:var(--dsw-alias-bg-la
 				return typeof off === "function" ? off : () => {};
 			});
 			if (!hostPaintsNavIcon) stopNavStandIn = installSettingsNavIcon(ctx, () => t("page.nav"));
-			/* 会话内只留三个必要件：首启提示、演练台浮窗（授权流程还要用）、发送前的环境门禁。
-			 * 右下角启动按钮 / 首页模式旁 / 会话标题旁那三个「dsh-purge」入口全部撤掉——
-			 * 界面只有设置里那一处，不再往对话界面塞按钮。 */
+			/* 会话输入栏里放一个破甲开关：直接管理当前对话，不再挂模型菜单和模型设置。 */
+			ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
+				name: "conversation.input.left",
+				id: "dsh-purge-session-switch",
+				order: 60,
+				locale: NS,
+				inject: (sessionId) => ({ sessionId }),
+			}, SessionPurgeSwitch));
 			ctx.slots.inject("shell.overlay", () => ctx.slots.register({
 				name: "shell.overlay",
 				id: "dsh-purge-dock",

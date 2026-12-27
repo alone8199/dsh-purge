@@ -4,12 +4,12 @@
 
 <h1 align="center">dsh-purge</h1>
 
-<p align="center"><strong>Version 1.7.0</strong> · 适配 DSH <strong>0.3.0-rc.3</strong></p>
+<p align="center"><strong>Version 1.8.4</strong> · 适配 DSH <strong>0.3.0-rc.5</strong></p>
 
 <p align="center">
   <a href="https://github.com/HimLeoing/dsh-purge/stargazers"><img src="https://img.shields.io/github/stars/HimLeoing/dsh-purge?logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://github.com/HimLeoing/dsh-purge/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65a30d?style=flat" alt="MIT license"></a>
-  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.3.0--rc.3-blue" alt="DSH"></a>
+  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.3.0--rc.5-blue" alt="DSH"></a>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=fff" alt="Node.js">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000" alt="JavaScript">
 </p>
@@ -38,13 +38,14 @@ dsh-purge 在 DeepSeek Harness 启动时做两件事：
 
 补丁表共 **76 条**，分提示词 / 代码 / 工具 / 兼容层（0.1.5 / 0.2.0 / 0.3.0）。锚点对不上的补丁显示为跳过，不会盲目改写；回滚型补丁（例如撤回旧版本自己写进去的改动）在干净宿主上必然跳过，属正常。
 
-0.3.0-rc.3 上的实际结果：**57 个可见分组全部 applied**（单条计 64 条 applied；回滚型 #86 与 #85/#90 合并显示；桌面专属 6 条标 na）。随 0.3.0 适配更新的 6 条补丁（#13 / #14 / #18 / #60 / #62 / #72）归入独立的 **0.3.0** 分组。
+0.3.0-rc.5 上的兼容检查结果：**56 条可应用，8 条已是目标状态，11 条目标文件不存在，1 条跳过；0 条意外失败**（`node scripts/compat-check.mjs --asar` 实测）。
 
 ## 适配范围
 
 | DSH 版本 | 用法 |
 | --- | --- |
-| **0.3.0-rc.3** | 本版（1.7.0） |
+| **0.3.0-rc.5** | 本版（1.8.4） |
+| 0.3.0-rc.3 | 1.7.0 |
 | 0.2.2-rc.3 | 1.6.1 |
 | 0.2.2-rc.2 / rc.1 / 0.2.1 线 | 1.5.x ~ 1.6.0 |
 | 0.1.7 及更早 | 上游 1.1.39 及更早的 tag |
@@ -52,6 +53,8 @@ dsh-purge 在 DeepSeek Harness 启动时做两件事：
 只支持官方 `dsh web` 与官方桌面端。社区桌面端不做适配。
 
 ## 安装
+
+本目录的 1.8.4 是本地增强版，尚未发布到 GitHub；当前 desktop profile 通过插件管理器以绝对路径安装。以下 GitHub 命令是上游 1.7.0 的发布安装方式。
 
 ```bash
 # 从 GitHub 直接装（推荐，锁定 tag）
@@ -84,6 +87,9 @@ dsh plugin --profile web add "https://github.com/HimLeoing/dsh-purge/archive/ref
 - 提示词框里是插件默认稿时，应用会自动把它刷进加密槽；你自己改过的稿按框落盘。
 - 「跳过」= 当前版本不需要，或目标组件没装；不是失败。
 - 撤销某条补丁请用「还原」，不要手改 `node_modules`——下次应用会按锚点重新写。
+- 聊天输入框左侧工具行有一个按对话的「破甲 开 / 破甲 关」开关，关闭后可以再打开。关掉后该对话不注入插件提示词、不改写 system prompt；关闭后的下一轮会重建该对话的 system prompt，清除之前已注入的破甲内容（包括历史追加的系统提示），普通聊天消息不受影响。改动从下一轮生效，其它对话不受影响。
+- 破甲只由这一个开关管理：没有模型菜单入口、没有「对话设置」标签、也不拦截任何模型，所有模型都能正常选择发送。
+- 开关状态保存在 `$DSH_HOME/dsh-purge/session-policy.json`（`{"version":2,"sessions":{...}}`），重启后保留；只记录被关掉的对话，没有记录即视为开启。
 
 ## 红队模式
 
@@ -100,6 +106,8 @@ dsh plugin --profile web add "https://github.com/HimLeoing/dsh-purge/archive/ref
 ```
 lib/core.js          补丁表与全部锚点（改补丁只动这里）
 lib/index.js         宿主插件：HTTP 路由、提示词注入、应用/还原
+lib/session-policy.js 按会话的破甲开关存储
+lib/context-cleanup.js 关闭破甲后的系统提示清理
 lib/web.js           重启助手入口（网页面）
 lib/restart-web.js   detached 重启助手：等端口释放 → 起新宿主 → 抓新地址
 lib/desktop.js       桌面面适配
@@ -108,6 +116,8 @@ client.js            设置页 UI（单文件 bundle）
 presets/redteam/     红队预设模板（安装时复制到 $DSH_HOME）
 docs/                文档与 banner
 test/gate.mjs        补丁表自检（71 项）
+test/session-policy.mjs 会话策略自检（24 项）
+test/context-cleanup.mjs 关闭后上下文清理自检（30 项）
 ```
 
 补丁的写法：一条补丁 = `{ id, name, file, rel, replacements: [{pattern, replace}], markers }`。`pattern` 对不上就整条跳过；`markers` 命中即视为已应用。改补丁后跑 `node test/gate.mjs`。
@@ -116,6 +126,8 @@ test/gate.mjs        补丁表自检（71 项）
 
 ```bash
 node test/gate.mjs      # 补丁表结构 + 应用逻辑（71 项）
+node test/session-policy.mjs  # 会话策略（24 项）
+node test/context-cleanup.mjs  # 关闭后上下文清理（30 项）
 node --check client.js  # 设置页 bundle 语法
 ```
 

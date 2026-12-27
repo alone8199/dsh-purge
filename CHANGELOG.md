@@ -7,6 +7,59 @@ Baseline: **1.2.0**. Everything below is what this fork adds, improves, or fixes
 
 ---
 
+## 1.8.4 — 破甲改成会话内通用开关
+
+禁用模型这条路走不通：1.8.3 把命中后的报错改成正常 `blocked` 之后，被禁用的模型连请求都发不出去，等于没法用。这一版把破甲收敛成一个开关：
+
+- 聊天输入框左侧工具行新增「破甲 开 / 破甲 关」按钮，直接管当前对话，下一轮生效；其它对话不受影响。开关可以随时重新打开。
+- 关闭后的下一轮会在 `agent/pre-step` 检查会话历史中的 `system/message`，若仍有 `dsh-purge*` / `dshpg-*` 注入段（包括早先追加的系统提示），追加一次 `source` 无 `sections` 的 system prompt 重建占位。DSH 随即用关闭状态下的装配结果重写 system prompt head，并清掉历史追加的注入内容；普通聊天消息保留。清理会按会话的 `AbortSignal` 关联当前会话，已关闭会话不会重复追加占位。
+- 删除模型菜单里的破甲入口、「本对话禁用模型」面板、设置页「对话设置」标签，以及 1.8.2 的「通用禁用模型」。
+- `lib/index.js` 不再安装 `llm/stream`、`selectModel` 模型拦截，删掉 `/dsh-purge/global-model-policy` 路由；`/dsh-purge/session-policy` 只读写 `{ sessionId, purgeEnabled }`。保留的 `agent/pre-step` 只用于关闭后的上下文清理。所有模型都能正常选中和发送。
+- `lib/session-policy.js` 精简为开关存储：状态文件 `version: 2`，只记录被关掉的会话，没有记录即视为开启；旧文件里的 `globalDisabledModels` / `disabledModels` 读取时忽略，并在首次写入时清掉。
+- 新增 `lib/context-cleanup.js`；`test/session-policy.mjs` 按新接口重写（24 项），新增 `test/context-cleanup.mjs`（30 项）。
+
+---
+
+## 1.8.3 — 禁用模型改为正常拦截
+
+修复 1.8.2 中通用/按对话禁用模型命中后，发送消息抛出 `next() called multiple times`、界面显示「处理失败 / 本轮运行失败」的问题：
+
+- `agent/pre-step` 命中禁用模型时，按 DSH 约定返回 `{ kind: "reject" }`，不再抛错；回合以正常的 `blocked` 状态结束，不会落入错误路径。
+- `llm/stream` 与 `selectModel` 的拦截继续保留，作为绕开 `agent/pre-step` 的其它入口的兜底。
+
+---
+
+## 1.8.2 — 通用禁用模型
+
+在按对话禁用模型之外，增加跨全部对话的通用禁用列表：
+
+- **设置 → DeepSeek Harness 破甲 → 对话设置** 顶部新增「通用禁用模型（所有对话）」。勾选一个模型后，它在任何对话中都不能被选中，继续用该模型发送也会被拦截；改动下一轮生效。
+- 通用禁用对 `agent/pre-step`、`llm/stream` 与 `selectModel` 三处入口生效；即使没有会话 ID 的请求也受通用列表约束。
+- 本对话面板会把通用禁用项标为「通用禁用」并禁止在对话里单独取消。原有按对话的破甲开关与禁用模型继续保留。
+- 状态仍保存在 `~/.dsh/dsh-purge/session-policy.json`，新增顶层 `globalDisabledModels` 字段。
+
+---
+
+## 1.8.1 — 设置页新增「对话设置」标签
+
+按对话的破甲开关与禁用模型从模型菜单扩展到设置页，入口和用法更直接：
+
+- 设置 → DeepSeek Harness 破甲 新增「对话设置」标签：左侧列出对话（可搜索标题、路径、ID），右侧复用现有本对话破甲开关与禁用模型面板。
+- 进入标签时自动选中当前对话；列表标明当前对话、更新时间和短 ID，窄屏自动改为上下布局。
+- 原有模型菜单入口保留不变。
+
+---
+
+## 1.8.0 — 按对话开关破甲与禁用模型
+
+在 1.7.0 基础上增加两处按对话生效的控制，状态保存在 `~/.dsh/dsh-purge/session-policy.json`：
+
+- 模型菜单新增当前对话的「破甲」开关。关闭后，该对话不再注入 dsh-purge 提示词，也不再改写 system prompt 装配；其它对话不受影响。
+- 模型菜单新增「本对话禁用模型」面板。可在模型目录中勾选当前对话禁用的模型；命中的 `llm/stream` 请求会被阻断，`selectModel` 也会拒绝切换到已禁用的模型，避免用其它入口绕过。
+- `dshTarget` 更新为 `0.3.0-rc.5`，并补充针对 1.7.0 补丁缺口的适配。
+
+---
+
 ## 1.7.0 — 适配 DeepSeek Harness **0.3.0-rc.3**
 
 `dshTarget` 从 `0.2.2-rc.3` 抬到 `0.3.0-rc.3`。0.3.0 重排了系统提示词的装配、审批管线拆成 hash chunk、PTC 执行器改名，并收紧了几处错误类型；相关补丁锚点全部对齐，同时把随 0.3.0 适配更新的补丁归入独立的 **0.3.0** 分组。
